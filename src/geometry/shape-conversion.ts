@@ -113,12 +113,31 @@ function rectangleContours(
     { x: -width / 2 + r, y: height / 2 - r, start: Math.PI / 2 },
     { x: -width / 2 + r, y: -height / 2 + r, start: Math.PI },
   ]
+  const cornerArcs = centers.map((center) =>
+    adaptiveParametric(
+      (angle): Point =>
+        transformPoint(shape.worldTransform, {
+          x: center.x + r * Math.cos(angle),
+          y: center.y + r * Math.sin(angle),
+        }),
+      center.start,
+      center.start + Math.PI / 2,
+      options,
+    ),
+  )
   const points: Point[] = []
-  for (const center of centers) {
-    const pointAt = (angle: number): Point => transformPoint(shape.worldTransform, {
-      x: center.x + r * Math.cos(angle), y: center.y + r * Math.sin(angle),
-    })
-    appendWithoutDuplicate(points, adaptiveParametric(pointAt, center.start, center.start + Math.PI / 2, options))
+  for (let index = 0; index < cornerArcs.length; index++) {
+    const currentArc = cornerArcs[index]!
+    const nextArc = cornerArcs[(index + 1) % cornerArcs.length]!
+    appendWithoutDuplicate(points, currentArc)
+    appendWithoutDuplicate(
+      points,
+      subdivideLine(
+        currentArc.at(-1)!,
+        nextArc[0]!,
+        options.maxSegmentLength,
+      ),
+    )
   }
   if (Math.hypot(points[0]!.x - points.at(-1)!.x, points[0]!.y - points.at(-1)!.y) < 1e-9) points.pop()
   return [{ points, closed: true }]
